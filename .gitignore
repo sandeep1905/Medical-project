@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+data/raw/
+data/processed/
+data/chroma/
+.pytest_cache/
+*.egg-info/
+.DS_Store

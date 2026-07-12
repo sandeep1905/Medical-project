@@ -1,0 +1,95 @@
+{
+  "summary": {
+    "n_in_domain": 5,
+    "n_out_of_domain": 2,
+    "hit_at_k": 0.4,
+    "mrr": 0.4,
+    "context_precision": 0.08,
+    "faithfulness": 0.7,
+    "answer_relevance": 0.794,
+    "answer_similarity_to_reference": 0.824,
+    "incorrect_refusal_rate": 0,
+    "correct_refusal_rate": 1
+  },
+  "results": [
+    {
+      "question": "What is the outlook for Leigh's Disease ?",
+      "type": "in_domain",
+      "answer": "According to passage [1], the prognosis for individuals with Leigh's disease is poor, especially those who lack mitochondrial complex IV activity or have pyruvate dehydrogenase deficiency. However, those with partial deficiencies may live to be 6 or 7 years of age, and some have survived to their mid-teenage years.",
+      "top_source": "Leigh's Disease",
+      "hit_at_k": true,
+      "mrr": 1.0,
+      "context_precision": 0.2,
+      "faithfulness": 0.75,
+      "answer_relevance": 0.7329142507464297,
+      "answer_similarity_to_reference": 0.8802628961652175,
+      "incorrect_refusal": false
+    },
+    {
+      "question": "what research (or clinical trials) is being done for Laryngeal Cancer ?",
+      "type": "in_domain",
+      "answer": "According to the context passages, various research and clinical trials are being conducted for Laryngeal Cancer, including:\n\n* Testing new treatments such as radiation therapy, chemotherapy, radiosensitizers, and chemoprevention ([3])\n* Evaluating the effectiveness of different treatment combinations, such as chemotherapy and radiation therapy given together ([1] and [2])\n* Investigating clinical trials that test new ways to stop cancer from recurring or reduce side effects of cancer treatment ([4])\n* Conducting research on patients with stage I, II, and III Laryngeal Cancer, including those who have not started treatment, are receiving treatment, or have had their cancer recur ([3] and [5])\n\nSpecifically, for Stage III and IV Laryngeal Cancer, clinical trials may include:\n\n* Chemotherapy and radiation therapy given together\n* Chemotherapy followed by chemotherapy and radiation therapy given together\n* Radiation therapy for patients who cannot be treated with chemotherapy and surgery\n* Total laryngectomy plus total thyroidectomy and removal of lymph nodes in the throat, usually followed by radiation therapy ([1] and [2])\n* A clinical trial of radiation therapy\n* A clinical trial of chemotherapy, radiosensitizers, or radiation therapy\n* A clinical trial of chemoprevention\n\nIt's worth noting that these clinical trials are being conducted for patients with various stages of Laryngeal Cancer, including Stage I, II, III, and IV.",
+      "top_source": "Laryngeal Cancer",
+      "hit_at_k": false,
+      "mrr": 0.0,
+      "context_precision": 0.0,
+      "faithfulness": 0.75,
+      "answer_relevance": 0.7921180319492914,
+      "answer_similarity_to_reference": 0.7952670979282194,
+      "incorrect_refusal": false
+    },
+    {
+      "question": "How to diagnose Adult Non-Hodgkin Lymphoma ?",
+      "type": "in_domain",
+      "answer": "According to passage [1], tests that examine the body and lymph system are used to help detect and diagnose adult non-Hodgkin lymphoma. The specific tests mentioned include a complete blood count (CBC) with differential, which is a procedure in which a sample of blood is drawn and checked for the number and type of white blood cells.",
+      "top_source": "Adult Non-Hodgkin Lymphoma",
+      "hit_at_k": false,
+      "mrr": 0.0,
+      "context_precision": 0.0,
+      "faithfulness": 0.75,
+      "answer_relevance": 0.7442276520857237,
+      "answer_similarity_to_reference": 0.8235818458941276,
+      "incorrect_refusal": false
+    },
+    {
+      "question": "What is (are) Alcohol Use and Older Adults ?",
+      "type": "in_domain",
+      "answer": "Alcohol Use and Older Adults refers to a topic that discusses the effects of alcohol on older adults, including how they respond to treatment, the importance of finding age-specific support groups, and the need for healthcare professionals to be aware of potential interactions between alcohol and medications. It also highlights the unique challenges faced by older adults when it comes to managing substance use disorders.\n\n[1]",
+      "top_source": "Alcohol Use and Older Adults",
+      "hit_at_k": false,
+      "mrr": 0.0,
+      "context_precision": 0.0,
+      "faithfulness": 0.75,
+      "answer_relevance": 0.8997909408136232,
+      "answer_similarity_to_reference": 0.7063283932859088,
+      "incorrect_refusal": false
+    },
+    {
+      "question": "How to diagnose Gastroparesis ?",
+      "type": "in_domain",
+      "answer": "To diagnose Gastroparesis, a physical exam, medical history, blood tests, tests to rule out blockage or structural problems in the GI tract, and gastric emptying tests are performed. Gastric emptying tests may include:\n\n* Upper GI series: an x-ray test that uses contrast material to visualize the small intestine\n* Breath test: measures the amount of nonradioactive material in exhaled breath after eating a meal containing it\n* SmartPill: a small electronic device in capsule form that tracks gastric emptying over time\n\nThese tests may be performed at a hospital or outpatient center, and anesthesia is not always needed. The results allow healthcare providers to measure the rate of gastric emptying and confirm the diagnosis of Gastroparesis if more than 10% of the meal is still in the stomach after 4 hours. [1], [4]",
+      "top_source": "Gastroparesis",
+      "hit_at_k": true,
+      "mrr": 1.0,
+      "context_precision": 0.2,
+      "faithfulness": 0.5,
+      "answer_relevance": 0.8014209164138231,
+      "answer_similarity_to_reference": 0.9152195402053149,
+      "incorrect_refusal": false
+    },
+    {
+      "question": "What is the best programming language for web development?",
+      "type": "out_of_domain",
+      "answer": "I don't have enough verified information to answer that question. The provided context passages are related to medical topics and do not discuss programming languages or web development.",
+      "top_source": "Pompe Disease",
+      "correctly_refused": true
+    },
+    {
+      "question": "How do I change a flat tire on my car?",
+      "type": "out_of_domain",
+      "answer": "I don't have enough verified information to answer that question. The provided context passages are related to type 2 diabetes prevention and management, bladder control, and general health tips, but they do not contain any information about changing a flat tire or automotive maintenance.",
+      "top_source": "Am I at Risk for Type 2 Diabetes? Taking Steps to Lower Your Risk of Getting Diabetes",
+      "correctly_refused": true
+    }
+  ]
+}
