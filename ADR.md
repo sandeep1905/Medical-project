@@ -188,3 +188,48 @@ grounding for).
   limitation of the current eval.
 - Multi-turn conversation support (currently every question is answered
   independently, with no memory of prior turns).
+
+### Caching
+
+For an FAQ-style assistant, the same handful of questions ("what are the
+symptoms of X", "how is Y diagnosed") get asked repeatedly, and both
+expensive calls in the pipeline - `embed_query()` in `src/retrieve.py` and
+`generate_answer()` in `src/generate.py` - are pure functions of their
+input text. Wrapping both in a simple cache (keyed on the normalized
+question string, backed by something as lightweight as a local sqlite
+table or `diskcache`) would cut repeat-question latency to near zero
+without touching the retrieval or generation logic itself. This is safe
+here specifically because the knowledge base is static within a run - if
+the underlying MedQuAD index were updated on a schedule, the cache would
+need an invalidation strategy tied to index version, not just question
+text.
+
+### Self-RAG
+
+Self-RAG (Asai et al., 2023) makes retrieval a self-critiquing loop
+instead of a fixed one-shot step: the model emits reflection judgments at
+each stage - "is this retrieved passage actually relevant to the
+question?", "does my draft claim actually get supported by the passage I
+cited?", "should I retrieve again because what I have isn't enough?" -
+instead of just generating from whatever the retriever handed it.
+
+This would target a failure mode the eval suite already surfaced: several
+"misses" in `eval/report_quick.md` (e.g. the Laryngeal Cancer and
+Non-Hodgkin Lymphoma questions) were cases where retrieval found the right
+*document* but the wrong *sub-chunk* within it, and context precision was
+low (0.08) even on hits - meaning several of the top-k chunks returned
+alongside the correct one weren't actually relevant. A relevance-filtering
+step before generation (discard retrieved chunks the model judges
+irrelevant) or a support-checking step after generation (does each claim
+trace back to a specific retrieved sentence, and if not, re-retrieve or
+refuse) would directly address that.
+
+What's in this submission today is a much cruder proxy for that idea: the
+system prompt asks the model to refuse when the retrieved context is
+insufficient, which is a single free-text instruction rather than a
+separate, checkable reflection step with its own pass/fail signal. A real
+implementation needs either a model fine-tuned with explicit reflection
+tokens (the original paper's approach) or a second LLM call acting as a
+dedicated relevance/support classifier plus a conditional re-retrieval
+loop - a meaningfully bigger scope than a prompt tweak, which is why it's
+future work rather than something built into this submission.
