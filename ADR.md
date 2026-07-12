@@ -178,9 +178,6 @@ grounding for).
 
 ## What I'd add next
 
-- A cross-encoder reranking stage after the initial top-k retrieval, to
-  improve precision without re-architecting retrieval (see context
-  precision result above).
 - Expand past the 5-collection subset to the full MedQuAD set now that the
   pipeline and eval harness are proven out.
 - Swap the faithfulness judge to a stronger model (or a commercial API) to
@@ -189,47 +186,113 @@ grounding for).
 - Multi-turn conversation support (currently every question is answered
   independently, with no memory of prior turns).
 
+### Reranking
+
+Right now, retrieval works in one single step: turn the question into
+numbers, and grab the 5 chunks whose numbers are mathematically closest.
+That's fast, but "closest in number-space" isn't always the same as
+"actually the best match" - two chunks about the same disease can have
+very similar numbers even if only one of them actually answers the
+question asked.
+
+Reranking adds a second, more careful step. First, cast a wider net -
+grab a larger batch (say, top 20) using the same fast number-comparison
+as today. Then, run a slower but smarter model (a cross-encoder) that
+looks at the actual question text *and* each candidate passage's text
+together, side-by-side, and re-scores how well each one really answers
+the question. Only the best few after this re-scoring get sent to the AI
+model to write the answer. It's slower per question, but only slightly -
+it's re-checking 20 candidates, not searching the whole database again.
+
+**Example**: "How to diagnose Adult Non-Hodgkin Lymphoma?" is a real
+question from the eval set where retrieval found the right disease but
+missed the exact "how is it diagnosed" chunk in the top 5 (`hit_at_k:
+False` in `eval/report_quick.md`) - some other chunk about the same
+disease ranked higher by pure number-similarity, even though it wasn't
+the chunk that actually answers the question. If retrieval first grabbed
+a wider top-20 net instead of stopping at 5, the correct "diagnosis"
+chunk would likely be in there somewhere - just not near the top. A
+reranker reading the real question text against all 20 candidates is much
+better at spotting "this one specifically talks about diagnosis" than
+plain number-similarity is, and would be likely to push the right chunk
+back up into the final top 5.
+
 ### Caching
 
-For an FAQ-style assistant, the same handful of questions ("what are the
-symptoms of X", "how is Y diagnosed") get asked repeatedly, and both
-expensive calls in the pipeline - `embed_query()` in `src/retrieve.py` and
-`generate_answer()` in `src/generate.py` - are pure functions of their
-input text. Wrapping both in a simple cache (keyed on the normalized
-question string, backed by something as lightweight as a local sqlite
-table or `diskcache`) would cut repeat-question latency to near zero
-without touching the retrieval or generation logic itself. This is safe
-here specifically because the knowledge base is static within a run - if
-the underlying MedQuAD index were updated on a schedule, the cache would
-need an invalidation strategy tied to index version, not just question
-text.
+The same handful of questions get asked over and over in an FAQ tool
+("what are the symptoms of X", "how is Y diagnosed"). Right now, every
+question - even a repeat one - redoes the same two slow steps: turning the
+question into numbers (embedding) and asking the AI model to write a full
+answer. A cache just means: remember the result the first time, and reuse
+it instead of redoing the work if the same question comes in again.
+
+Turning a question into numbers always gives the exact same result, so
+that part is completely safe to cache. Generating the answer is *almost*
+the same every time but not 100% identical, since the model has a small
+amount of randomness built in (`temperature=0.1` in `src/generate.py`). So
+caching the final answer trades a little bit of "the answer is worded
+slightly differently each time" for a lot of speed - a fine trade for a
+repeat-FAQ tool, where instant answers matter more than tiny wording
+variety. A simple approach: store answers in a small local file (like
+sqlite), keyed by the question text.
+
+One catch: this only works while the underlying medical data stays the
+same. If that data ever got updated, old cached answers would need to be
+cleared out first, or the tool could keep serving outdated information.
+
+**Example**: In the live demo, asking "What are the symptoms of kidney
+stones?" took about 20-30 seconds - embedding the question, searching
+Chroma, then waiting for `llama3.2` to write the full answer. That's a
+very common question a real hotline would get asked constantly. With a
+cache: the *first* person to ask it still waits ~20-30 seconds, but every
+person after that gets the stored answer back in a fraction of a second,
+instead of making the AI model redo the exact same work it already did.
 
 ### Self-RAG
 
-Self-RAG (Asai et al., 2023) makes retrieval a self-critiquing loop
-instead of a fixed one-shot step: the model emits reflection judgments at
-each stage - "is this retrieved passage actually relevant to the
-question?", "does my draft claim actually get supported by the passage I
-cited?", "should I retrieve again because what I have isn't enough?" -
-instead of just generating from whatever the retriever handed it.
+Right now, the system grabs the top 5 matching pieces of text and hands
+all 5 to the AI model, with no check on whether each piece is actually
+useful. Self-RAG (Asai et al., 2023) is the idea of making the model check
+its own work at each step instead: "is this piece of text actually
+relevant to the question?", "does my answer actually match what the text
+says?", "should I search again because what I found isn't good enough?" -
+rather than just answering from whatever got retrieved, good or bad.
 
-This would target a failure mode the eval suite already surfaced: several
-"misses" in `eval/report_quick.md` (e.g. the Laryngeal Cancer and
-Non-Hodgkin Lymphoma questions) were cases where retrieval found the right
-*document* but the wrong *sub-chunk* within it, and context precision was
-low (0.08) even on hits - meaning several of the top-k chunks returned
-alongside the correct one weren't actually relevant. A relevance-filtering
-step before generation (discard retrieved chunks the model judges
-irrelevant) or a support-checking step after generation (does each claim
-trace back to a specific retrieved sentence, and if not, re-retrieve or
-refuse) would directly address that.
+Here's why this matters for this specific project: in the eval results,
+some questions retrieved the right *topic* but not the exact right
+paragraph within it. And on questions where it *did* find the exact right
+paragraph, only 1 of the 5 retrieved pieces was actually the correct one -
+the other 4 were just extra noise handed to the model anyway. That's the
+real gap: **the system has no way to tell which of the 5 pieces is
+actually good before it starts writing the answer.** Self-RAG's checking
+step would fix exactly that - look at each piece first, throw out the
+useless ones, then answer using only what's left.
 
-What's in this submission today is a much cruder proxy for that idea: the
-system prompt asks the model to refuse when the retrieved context is
-insufficient, which is a single free-text instruction rather than a
-separate, checkable reflection step with its own pass/fail signal. A real
-implementation needs either a model fine-tuned with explicit reflection
-tokens (the original paper's approach) or a second LLM call acting as a
-dedicated relevance/support classifier plus a conditional re-retrieval
-loop - a meaningfully bigger scope than a prompt tweak, which is why it's
-future work rather than something built into this submission.
+What's built today is a much simpler stand-in for this idea: I just told
+the model, in its instructions, to say "I don't know" if the text isn't
+good enough. That's a hopeful instruction, not an actual check - the model
+isn't scoring anything, it's just following a rule. A real Self-RAG setup
+needs either a specially trained model, or an extra AI call that scores
+each piece of text before it's used to answer - real added work, which is
+why it's future work and not part of this submission.
+
+**Example 1 (a real question from the eval set)**: "What is the outlook
+for Leigh's Disease?" retrieved 5 chunks, all correctly about Leigh's
+Disease, but only 1 of them (rank 1) was actually about the *prognosis* -
+the other 4 were likely about causes, symptoms, or treatment for the same
+disease. Right now, all 5 get handed to the model together, and it has to
+figure out on its own which parts are actually relevant to "outlook."
+With Self-RAG, a checking step would look at each of the 5 chunks first,
+keep only the 1 that actually discusses prognosis, and generate the
+answer from just that - lowering the chance the model blends in
+unrelated details from the other 4 chunks.
+
+**Example 2 (an out-of-domain question)**: for "How do I change a flat
+tire on my car?", the system still retrieves 5 chunks (about diabetes,
+bladder control, etc., since it must return *something*), and it only
+avoids a wrong answer because the model's instructions tell it to notice
+none of them fit and refuse. With Self-RAG, the checking step would score
+all 5 chunks as "not relevant" *before* generation even starts - meaning
+the system could refuse immediately based on that check, instead of
+relying on the model to catch it on its own inside a free-text answer.
+That's a more reliable safety net than a single instruction in the prompt.
